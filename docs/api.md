@@ -519,7 +519,7 @@ Including `{ "type": "agent_toolset_20260401" }` enables every built-in tool;
 `configs` entries disable (`enabled: false`, `never_allow`) or reconfigure
 specific tools, and `default_config.enabled: false` empties the implicit set.
 `web_search` is configuration-gated: it executes only when Runtime Settings
-name a usable search provider (`web_search.provider`, Tavily and Keenable ship). With no
+name a usable search provider (`web_search.provider`, Tavily, Keenable and SpecStream ship). With no
 provider configured, naming it in `configs` is refused at admission, while the
 implicit enable from a bare toolset is accepted and simply never offered to the
 model.
@@ -3543,8 +3543,8 @@ safe implementation and a missing provider are different facts.
 ### Executing web_search
 
 `web_search` is a provider-backed tool: it executes only when Runtime Settings
-carry a usable `web_search.provider` configuration. `tavily` and `keenable` ship
-today (Keenable also runs keyless: with no `api_key` it uses its public,
+carry a usable `web_search.provider` configuration. `tavily`, `keenable` and
+`specstream` ship today (Keenable also runs keyless: with no `api_key` it uses its public,
 per-IP rate-limited endpoint); `brave`,
 `exa`, and `searxng` are recognized provider names but have no adapter yet, so
 selecting one leaves the capability unavailable. `web_search.options.api_key`
@@ -3579,6 +3579,20 @@ that preference is ignored, not applied by domain filtering. Results can be
 fewer than requested after policy filtering. The upstream request/response
 contract was checked on November 4, 2026 against the
 [Keenable Search API reference](https://docs.keenable.ai/api-reference/search).
+
+SpecStream sends one `GET /v1/web-search` with `speed=fast` (engine results
+with snippets, no generated answer) and the key in an `Authorization: Bearer`
+header. `api_key` defaults to `${SPECSTREAM_API_KEY}`; a key comes from
+<https://specstream.ai/signup?src=sandbase-harness>. It maps `num_results` to
+`num`, allowed and blocked hosts to repeated `include_domains` and
+`exclude_domains` parameters, `recency` to an `after:YYYY-MM-DD` operator
+appended to the query, and `user_location.country` to `country`. Path
+restrictions are enforced on returned URLs by the tool. Results are read from
+`data.sources` (`title`, `url`, `snippet`). Redirects are refused, the
+30-second deadline covers the complete body, the response is capped at 1 MB,
+and a malformed envelope returns `web_search_provider_failed`. The contract was
+checked on December 3, 2026 against the
+[SpecStream OpenAPI description](https://api.specstream.ai/openapi.json).
 
 When no usable provider exists, `web_search` stays unavailable in exactly one
 way: `GET /v1/x/capabilities` reports it unavailable, an enabled `configs`

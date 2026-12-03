@@ -4,6 +4,16 @@
 
 ### Added
 
+- `web_search` gains a SpecStream adapter
+  (`web_search.provider: "specstream"`). It is keyed like Tavily: `api_key`
+  defaults to `${SPECSTREAM_API_KEY}` and rides in an `Authorization: Bearer`
+  header on one `GET /v1/web-search` with `speed=fast`. `num_results` maps to
+  `num`, `allowed_domains`/`blocked_domains` hosts to `include_domains`/
+  `exclude_domains`, `recency` to an `after:` date operator and
+  `user_location.country` to `country`. It follows the Keenable boundaries:
+  redirects are refused, the 30 s deadline covers the full body, responses are
+  capped at 1 MB and malformed envelopes return coded failures.
+
 - An agent definition that omits `model.effort` is now stored with the
   model's documented save-time default instead of leaving the field to the
   runtime/provider fallback. The per-model defaults come from the published
