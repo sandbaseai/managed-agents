@@ -25,6 +25,7 @@ import {
 } from '@/core/settings/store.js';
 import { searchProviderFromSettings } from '@/core/web/search/index.js';
 import { KEENABLE_DEFAULT_BASE_URL } from '@/core/web/search/keenable.js';
+import { SPECSTREAM_DEFAULT_BASE_URL } from '@/core/web/search/specstream.js';
 import { TAVILY_DEFAULT_BASE_URL } from '@/core/web/search/tavily.js';
 
 describe('web_search settings', () => {
@@ -59,7 +60,7 @@ describe('web_search settings', () => {
     const adapters = describeSettingsAdapters(['local']);
     const availability = availabilityFromDescriptors(adapters);
 
-    expect(availability.webSearchProviders).toEqual(new Set(['tavily', 'keenable']));
+    expect(availability.webSearchProviders).toEqual(new Set(['tavily', 'keenable', 'specstream']));
     const validation = validateRuntimeSettings(
       withWebSearch({ provider: 'tavily', options: { api_key: '${TAVILY_TEST_KEY}' } }),
       availability,
@@ -71,9 +72,9 @@ describe('web_search settings', () => {
   it('lists the planned providers but refuses to validate them as available', () => {
     const adapters = describeSettingsAdapters(['local']);
     const ids = adapters.web_search.map((descriptor) => descriptor.id);
-    expect(ids).toEqual(['tavily', 'keenable', 'brave', 'exa', 'searxng']);
+    expect(ids).toEqual(['tavily', 'keenable', 'specstream', 'brave', 'exa', 'searxng']);
     expect(adapters.web_search.filter((descriptor) => descriptor.status === 'available')
-      .map((descriptor) => descriptor.id)).toEqual(['tavily', 'keenable']);
+      .map((descriptor) => descriptor.id)).toEqual(['tavily', 'keenable', 'specstream']);
 
     const validation = validateRuntimeSettings(
       withWebSearch({ provider: 'brave', options: { api_key: 'key' } }),
@@ -225,6 +226,24 @@ describe('web_search settings', () => {
       )).toBeUndefined();
     } finally {
       delete process.env.KEENABLE_BLANK_KEY;
+    }
+  });
+
+  it('resolves a keyed SpecStream provider and refuses an unkeyed one', () => {
+    expect(searchProviderFromSettings({ provider: 'specstream', options: {} }, { db })).toBeUndefined();
+    expect(searchProviderFromSettings(
+      { provider: 'specstream', options: { api_key: '${SPECSTREAM_DEFINITELY_UNSET}' } }, { db },
+    )).toBeUndefined();
+    process.env.SPECSTREAM_TEST_KEY = 'ss-env-secret';
+    try {
+      const provider = searchProviderFromSettings(
+        withWebSearch({ provider: 'specstream', options: { api_key: '${SPECSTREAM_TEST_KEY}' } }).web_search,
+        { db },
+      );
+      expect(provider?.id).toBe('specstream');
+      expect(provider?.endpointUrl).toBe(SPECSTREAM_DEFAULT_BASE_URL);
+    } finally {
+      delete process.env.SPECSTREAM_TEST_KEY;
     }
   });
 
